@@ -106,6 +106,9 @@ function action_login()
 		nixio.fs.writefile("/tmp/xlnetacc_captcha.key", key .. "\n" .. captcha .. "\n")
 	end
 
+	-- 手动登录期间停止守护进程，整个登录过程完全由手动流程控制；成功后再重启
+	luci.sys.call("/etc/init.d/xlnetacc stop >/dev/null 2>&1")
+
 	local out = util.exec("/usr/bin/xlnetacc.sh --login 2>/dev/null") or ""
 	if out:find('"status":"ok"', 1, true) then
 		result.status = "ok"
@@ -117,6 +120,9 @@ function action_login()
 		luci.sys.call("/etc/init.d/xlnetacc restart >/dev/null 2>&1")
 	elseif out:find('"status":"captcha"', 1, true) then
 		result.status = "captcha"
+	elseif out == "" then
+		-- 脚本被信号中断或未正常返回，输出为空
+		result.message = "登录脚本被中断，请重试"
 	else
 		local code = out:match('"code":"([^"]*)"')
 		result.message = code and ("错误代码 " .. code) or "登录失败"

@@ -6,9 +6,14 @@ SERVICE_DAEMONIZE=1
 
 NAME=xlnetacc
 
+# 仅枚举 --start 守护进程，避免把 --login/--logout/--captcha 等一次性调用当成服务实例
+daemon_pids() {
+	pgrep -f "${NAME}.sh --start" 2> /dev/null
+}
+
 start() {
 	local retry=1
-	while pidof "${NAME}.sh" >/dev/null 2>&1; do
+	while [ -n "$(daemon_pids)" ]; do
 		[ $retry -ge 10 ] && return 1 || let retry++
 		sleep 1
 	done
@@ -27,10 +32,10 @@ start() {
 }
 
 stop() {
-	pidof "${NAME}.sh" >/dev/null 2>&1 || return 1
+	[ -n "$(daemon_pids)" ] || return 1
 
 	local pid spid
-	for pid in $(pidof "${NAME}.sh"); do
+	for pid in $(daemon_pids); do
 		echo "Stop XLNetAcc process PID: $pid"
 		kill $pid >/dev/null 2>&1
 		for spid in $(pgrep -P $pid "sleep"); do

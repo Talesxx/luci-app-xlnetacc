@@ -630,9 +630,9 @@ sigterm() {
 xlnetacc_init() {
 	[ "$1" != "--start" ] && return 1
 
-	# 防止重复启动
+	# 防止重复启动（只匹配 --start 守护进程，避免把手动登录等一次性调用当成重复实例）
 	local pid
-	for pid in $(pidof "${0##*/}"); do
+	for pid in $(pgrep -f "${0##*/} --start" 2> /dev/null); do
 		[ $pid -ne $$ ] && return 1
 	done
 
@@ -720,7 +720,11 @@ xlnetacc_main() {
 				-1) sleep 5s;; # 服务器未响应
 				-2) return 7;; # Wget 参数解析错误
 				-3) sleep 3s;; # Wget 网络通信失败
-				6) sleep 130m;; # 需要输入验证码
+				6) # 需要验证码：停止自动登录，由用户手动完成，不再空等
+					rm -f "$session_file"
+					printf '0' > "$login_state_file"
+					_log "需要手动登录并输入验证码，已停止自动登录" $(( 1 | 8 | 32 ))
+					return 6;;
 				8) sleep 3m;; # 服务器系统维护
 				15) sleep 1s;; # 身份信息已失效
 				*) return 5;; # 登录失败
