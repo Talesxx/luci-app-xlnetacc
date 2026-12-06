@@ -52,9 +52,20 @@ jobs:
 
       - name: Download SDK
         run: |
-          curl -fsSL -o sdk.tar "${{ matrix.sdk }}"
+          set -e
+          SDK="${{ matrix.sdk }}"
+          MIRROR="$(echo "$SDK" | sed 's#https://downloads.openwrt.org#https://mirror-03.infra.openwrt.org#')"
+          ok=0
+          for url in "$SDK" "$MIRROR"; do
+            if curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors \
+                 --connect-timeout 30 --max-time 600 -o sdk.tar "$url"; then
+              ok=1
+              break
+            fi
+          done
+          [ "$ok" = "1" ] || { echo "Failed to download SDK from all sources"; exit 1; }
           mkdir sdk
-          case "${{ matrix.sdk }}" in
+          case "$SDK" in
             *.zst) tar --zstd -xf sdk.tar -C sdk --strip-components=1 ;;
             *) tar -xf sdk.tar -C sdk --strip-components=1 ;;
           esac
