@@ -38,13 +38,8 @@ define Package/$(PKG_NAME)/preinst
 exit 0
 endef
 
-define Package/$(PKG_NAME)/postinst
-#!/bin/sh
-if [ -z "$${IPKG_INSTROOT}" ]; then
-	( . /etc/uci-defaults/luci-xlnetacc ) && rm -f /etc/uci-defaults/luci-xlnetacc
-fi
-exit 0
-endef
+# 不再自定义 postinst：OpenWrt 的 default_postinst 会自动执行并删除
+# /etc/uci-defaults 脚本，自定义 postinst 重复执行会报 "No such file"。
 
 define Package/$(PKG_NAME)/install
 	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/controller
